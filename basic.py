@@ -1,4 +1,5 @@
 import numpy as np
+from numpy.linalg import norm
 import h5py
 from astropy.units import s, cm, kpc, km, g, Msun
 
@@ -45,11 +46,11 @@ def com(coordinates):
 
     Parameters
     ----------
-    coordinates: simulation coordinates of the particles
+    coordinates (numpy.ndarray): simulation coordinates of the particles
 
     Returns
     -------
-    com_coords: Coordinates in the center-of-mass-frame
+    com_coords (numpy.ndarray): Coordinates in the center-of-mass-frame
     '''
     Rcom = np.sum(coordinates, axis=0)/coordinates.shape[0]
     com_coords = coordinates - Rcom
@@ -63,11 +64,11 @@ def calc_dists(coordinates):
 
     Parameters
     ----------
-    coordinates: simulation coordinates of the particles
+    coordinates (numpy.ndarray): simulation coordinates of the particles
 
     Returns
     -------
-    dists: sorted distances to the particles
+    dists (numpy.ndarray): sorted distances to the particles
     '''
     dists = norm(com(coordinates), axis=1)
     dists = np.sort(dists)
