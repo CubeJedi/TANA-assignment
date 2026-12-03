@@ -73,3 +73,12 @@ def calc_dists(coordinates):
     dists = norm(com(coordinates), axis=1)
     dists = np.sort(dists)
     return dists
+
+
+def calc_mass(r, coordinates=get_coordinates()):
+    dists = calc_dists(coordinates)
+    M_array = get_mass() * np.arange(1, len(dists)+1)
+    q = np.searchsorted(dists, r, side='right') - 1
+    M = M_array[q]
+    M = np.where(r < np.min(dists), np.zeros(r.shape)*Msun, M)
+    return M

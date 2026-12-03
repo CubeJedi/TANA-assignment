@@ -5,6 +5,9 @@ from astropy.units import km, s, kpc, pc, Msun
 from astropy.constants import G
 import matplotlib
 import matplotlib.pyplot as plt
+import galpy
+from galpy import potential
+from galpy.potential import PowerSphericalPotentialwCutoff as pspc
 pos = basic.com(basic.get_coordinates())
 mp = basic.get_mass()
 
@@ -102,10 +105,10 @@ def calc_sph_pot_ana(r, positions=pos, particle_mass=mp):
     return phi
 
 
-def plot_sph_pot():
+def plot_sph_pot(fit_params=False):
     part_pot_radial = np.load('potentials_km.npy') * km**2/s**2
     r = norm(pos, axis=1).to(kpc)
-    R = np.linspace(0., 2e4, 10**5) * kpc
+    R = np.linspace(0., 2e4, int(2e6)) * kpc
     phi = calc_sph_pot_ana(R)
 
     labelsize=18
@@ -116,17 +119,34 @@ def plot_sph_pot():
     plt.scatter(
         r,
         part_pot_radial,
-        color='tab:blue',
+        color='black',
         marker='.',
-        label='particles'
+        label='particles',
+        s=1
     )
 
     plt.plot(
         R,
         phi,
-        color='tab:orange',
+        color='tab:blue',
         label='analytical'
     )
+
+    if np.any(fit_params):
+        pot_galpy = pspc(amp = fit_params[3]*Msun/pc**3,
+                         alpha=fit_params[0],
+                         r1=fit_params[1]*pc,
+                         rc=fit_params[2]*pc
+                        )
+        phi_galpy = pot_galpy(R, z=0)
+        phi_galpy += (-np.max(phi_galpy)) + np.max(phi)
+        plt.plot(
+            R,
+            phi_galpy,
+            color='tab:orange',
+            label='galpy fit'
+        )
+        
 
     llim = 9e-2
     rlim = np.max(R).to_value(kpc)
