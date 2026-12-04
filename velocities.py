@@ -22,23 +22,23 @@ def sph_velocities(coordinates, sim_info=False):
     e_r, e_theta, e_phi = SU(coordinates)
     # radial component of velocity
     # and actual velocity vector in cartesian coordinates
-    vr = np.sum(v_com*e_r, axis=1)
-    Vr = e_r * np.full(e_r.T.shape, vr).T * vr.unit
-    Vr_norm = np.abs(vr)
+    vrdot = np.sum(v_com*e_r, axis=1)
+    Vr = e_r * np.full(e_r.T.shape, vrdot).T * vrdot.unit
+    Vr_norm = np.abs(vrdot)
     # polar velocity
-    vtheta = np.sum(v_com*e_theta, axis=1)
-    Vtheta = e_theta * np.full(e_theta.T.shape, vtheta).T * vtheta.unit
-    Vtheta_norm = np.abs(vtheta)
+    vthetadot = np.sum(v_com*e_theta, axis=1)
+    Vtheta = e_theta * np.full(e_theta.T.shape, vthetadot).T * vthetadot.unit
+    Vtheta_norm = np.abs(vthetadot)
     # azimuthal velocity velocity
-    vphi = np.sum(v_com*e_phi, axis=1)
-    Vphi = e_phi * np.full(e_phi.T.shape, vphi).T * vphi.unit
-    Vphi_norm = np.abs(vphi)
+    vphidot = np.sum(v_com*e_phi, axis=1)
+    Vphi = e_phi * np.full(e_phi.T.shape, vphidot).T * vphidot.unit
+    Vphi_norm = np.abs(vphidot)
     # tangential velocity
     Vtan = Vtheta + Vphi
-    vtan_norm = norm(Vtan, axis=1)
+    Vtan_norm = norm(Vtan, axis=1)
     if sim_info:
-        return (v_com, v_bulk, v_com_norm), (Vr, Vr_norm), (Vphi, Vphi_norm), (Vtheta, Vtheta_norm), (Vtan, Vtan_norm)
-    return (Vr, Vr_norm), (Vphi, Vphi_norm), (Vtheta, Vtheta_norm), (Vtan, Vtan_norm)
+        return (v_com, v_bulk, v_com_norm), (Vr, vrdot, Vr_norm), (Vphi, vphidot, Vphi_norm), (Vtheta, vthetadot, Vtheta_norm), (Vtan, Vtan_norm)
+    return (Vr, vrdot, Vr_norm), (Vphi, vphidot, Vphi_norm), (Vtheta, vthetadot, Vtheta_norm), (Vtan, Vtan_norm)
 
 
 def cyl_velocities(coordinates, sim_info=False):
@@ -49,46 +49,132 @@ def cyl_velocities(coordinates, sim_info=False):
     _, (e_rho, e_phi, e_z) = TC(coordinates, unit_vecs=True)
     # radial component of velocity
     # and actual velocity vector in cartesian coordinates
-    vrho = np.sum(v_com*e_rho, axis=1)
-    Vrho = e_rho * np.full(e_rho.T.shape, vr).T * vrho.unit
-    Vrho_norm = np.abs(vr)
+    vrhodot = np.sum(v_com*e_rho, axis=1)
+    Vrho = e_rho * np.full(e_rho.T.shape, vrhodot).T * vrhodot.unit
+    Vrho_norm = np.abs(vrhodot)
     # z velocity
-    vz = np.sum(v_com*e_z, axis=1)
-    Vz = e_z * np.full(e_z.T.shape, vz).T * vz.unit
-    Vz_norm = np.abs(vz)
+    vzdot = np.sum(v_com*e_z, axis=1)
+    Vz = np.zeros(v_com.shape) * km/s
+    Vz[:,2] = vzdot
+    Vz_norm = np.abs(vzdot)
     # azimuthal velocity velocity
-    vphi = np.sum(v_com*e_phi, axis=1)
-    Vphi = e_phi * np.full(e_phi.T.shape, vphi).T * vphi.unit
-    Vphi_norm = np.abs(vphi)
+    vphidot = np.sum(v_com*e_phi, axis=1)
+    Vphi = e_phi * np.full(e_phi.T.shape, vphidot).T * vphidot.unit
+    Vphi_norm = np.abs(vphidot)
     if sim_info:
-        return (v_com, v_bulk, v_com_norm), (Vr, Vr_norm), (Vphi, Vphi_norm), (Vz, Vz_norm)
-    return (Vr, Vr_norm), (Vphi, Vphi_norm), (Vz, Vz_norm)
+        return (v_com, v_bulk, v_com_norm), (Vrho, vrhodot, Vrho_norm), (Vphi, vphidot, Vphi_norm), (Vz, vzdot, Vz_norm)
+    return (Vrho, vrhodot, Vrho_norm), (Vphi, vphidot, Vphi_norm), (Vz, vzdot, Vz_norm)
 
 
-def plot_rot_curve_sph(fit_params, coordinates, vtheta_sph=False, vphi_sph=False, vtan_sph=False, vphi_cyl=False):
-    assert vtheta_sph + vphi_sph + vtan_sph + vphi_cyl < 2, 'too much scatter data to plot'
-    pot_galpy = pspc(amp = fit_params[3]*Msun/pc**3,
-                     alpha=fit_params[0],
-                     r1=fit_params[1]*pc,
-                     rc=fit_params[2]*pc
-                    )
+def where_bound(vr, vtan):
+    phi_data = np.load('potentials_km.npy') * km**2/s**2
+    necessary = (-2*phi_data - vr**2) >= 0
+    bounded = vtan**2 <= (-2*phi_data - vr**2)
+    fulfilled = necessary * bounded
+    return fulfilled
+
+
+def mean_tan(coordinates, vtan, nbins=50):
+    A = np.zeros((len(coordinates), 2))
+    r = norm(basic.com(coordinates), axis=1)
+    A[:,0] += r.to_value(kpc)
+    A[:,1] += vtan.to_value(km/s)
+    # sort A
+    q = np.argsort(r)
+    A = A[q,:]
+    # histogram
+    counts, edges = np.histogram(A[:,0], bins=nbins)
+    centers = 0.5 * (edges[1:] + edges[:-1]) * r.unit
+    vtan_median = np.zeros(centers.shape)
+    vtan_mean = np.zeros(centers.shape)
+    ileft = 0
+    iright = -1
+    for i, count in enumerate(counts):
+        iright += count
+        vtan_median[i] += np.median(A[:,1][ileft:iright+1])
+        vtan_mean[i] += np.mean(A[:,1][ileft:iright+1])
+        ileft = iright + 1
+    vtan_median = vtan_median * vtan.unit
+    vtan_mean = vtan_mean * vtan.unit
+    return centers, vtan_mean, vtan_median  
+
+
+def plot_rot_curve_sph(galpy_pot, coordinates, tlim=False, tan=False, phi=False, nbins=50):
     R = np.linspace(0., 2e2, int(1e5)) * kpc
-    v_circ = pot_galpy.vcirc(R)
+    v_circ = galpy_pot.vcirc(R)
     vc_mass = np.sqrt(G*basic.calc_mass(R)/R).to(km/s)
 
-    # data velocities
-    if vtheta_sph or vphi_sph or vtan_sph:
-        _, (_, vphi), (_, vtheta), (_, vtan) = sph_velocities(coordinates)
-        if vtheta_sph:
-            vS = vtheta
-        elif vphi_sph:
-            vS = vphi
-        else:
-            vS = vtan
-    elif vphi_cyl:
-        _, (_, vphi), _ = cyl_velocities(coordinates)
+    # data velocities  
+    if tan:
+        (_, _, vr), _, _, (_, vtan) = sph_velocities(coordinates)
+        vS = vtan
+        name = 'sph. tan'
+    elif phi:
+        _, (_, _,vphi), _ = cyl_velocities(coordinates)
         vS = vphi
+        name = 'cyl. tan'
     else:
-        vS = False
+        vS = False * km/s
     # plotting
-        
+    plt.close()
+
+    plt.plot(
+        R,
+        v_circ,
+        color='tab:blue',
+        label=r'galpy circular velocity'
+    )
+
+    plt.plot(
+        R,
+        vc_mass,
+        color='tab:orange',
+        label=r'enclosed mass velocity'
+    )
+
+    if np.any(vS.value):
+        r = norm(basic.com(coordinates), axis=1)
+        plt.scatter(
+            r,
+            vS,
+            color='black',
+            marker='.',
+            s=1,
+            label=name
+        )
+        rtan, vtan_mean, vtan_median = mean_tan(coordinates, vS, nbins=nbins)
+        plt.plot(
+            rtan,
+            vtan_mean,
+            color='tab:green',
+            label='mean'
+        )
+        plt.plot(
+            rtan,
+            vtan_median,
+            color='tab:pink',
+            label='median'
+        )
+    
+    llim = 9e-2
+    rlim = np.max(R).to_value(kpc)
+
+    labelsize=18
+    ticksize=14
+
+    plt.xlim(left=llim, right=rlim)
+    if tlim:
+        plt.ylim(bottom=0., top=tlim)
+    else:
+        plt.ylim(bottom=0.)
+
+    plt.xlabel(r'Radius $r$ (ckpc)', fontsize=labelsize)
+    plt.ylabel(r'velocity $v$ $\left(\text{ckm}/\text{s}\right)$', fontsize=labelsize)
+
+    plt.xticks(fontsize=ticksize)
+    plt.yticks(fontsize=ticksize)
+
+    plt.title(f'Rotation curves of the system', fontsize=labelsize)
+
+    plt.legend(fontsize=ticksize, loc='upper left', bbox_to_anchor=(1.04, 0.96))
+    plt.show()

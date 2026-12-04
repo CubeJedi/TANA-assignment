@@ -2,6 +2,9 @@ import numpy as np
 from numpy.linalg import norm
 import basic
 from basic import com
+import astropy
+from astropy.units import rad
+import velocities
 
 
 def spherical_units(coordinates):
@@ -40,12 +43,14 @@ def transform_cylindrical(coordinates, unit_vecs=False):
     e_phi[:,0] += e_phi_1
     e_phi[:,1] += e_phi_2
     e_phi[:,2] += e_phi_3
+    # get phi
+    phi = np.arccos(np.dot(e_rho, np.array([1, 0, 0]))) * rad
     e_z = np.array([0., 0., 1.])
     rho = np.sqrt(com_coordinates[:,0]**2 + com_coordinates[:,1]**2)
     z = com_coordinates[:,2]
     if unit_vecs:
-        return (rho, z), (e_rho, e_phi, e_z)
-    return rho, z
+        return (rho, phi, z), (e_rho, e_phi, e_z)
+    return rho, phi, z
 
 
 def transform_coordinates(coordinates, new_z_vec, unit_vec=False):
@@ -69,3 +74,39 @@ def transform_coordinates(coordinates, new_z_vec, unit_vec=False):
     if unit_vec:
         return pos_new, (e_xn, e_yn, e_zn)
     return pos_new
+
+
+def ang_mom(coordinates, total=False):
+    rvec = com(coordinates)
+    _, _, _, (vtan, _) = velocities.sph_velocities(coordinates)
+    L = np.cross(rvec, vtan)
+    Ltot = np.sum(L, axis=0)
+    Ltotnorm = norm(Ltot)
+    e_Ltot = Ltot/Ltotnorm
+    Lnorm = norm(L, axis=1)
+    e_L = np.zeros(L.shape)
+    e_L[:,0] += (L[:,0] / Lnorm)
+    e_L[:,1] += (L[:,1] / Lnorm)
+    e_L[:,2] += (L[:,2] / Lnorm)
+    if total:
+        return Ltot, Ltotnorm, e_Ltot
+    return e_L
+
+
+def direction(vector):
+    # project vector onto xy-plane
+    w = np.array([
+        vector[0],
+        vector[1],
+        0
+    ])
+    cost = norm(w)/norm(vector)
+    theta = np.arccos(cost)
+    if vector[2] < 0:
+        theta = -theta
+    cosp = w[0] / norm(w)
+    phi = np.arccos(cosp)
+    if w[1] < 0:
+        phi = 2*np.pi - phi
+    return phi, theta
+    
