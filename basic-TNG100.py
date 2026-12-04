@@ -17,13 +17,14 @@ def get_um():
     return (data['Parameters'].attrs['UnitMass_in_g'] * g/h).to(Msun)
 
 
-def get_coordinates():
+def get_coordinates_tng():
     return np.array([data['Subhalo']['SubhaloPos'][objects>80], data['Subhalo']['SubhaloCM'][objects>80]]) * get_ul()
 
-def get_vel():
+def get_vel_tng():
     return data['Subhalo']['SubhaloVel'][objects>80] * get_uv()
 
-def get_mass():
-    return data['Subhalo']['SubhaloMass'][objects>80] * get_um()
-def get_lbox():
+def get_mass_tng():
+    #first is total mass, second is baryon mass, third is stellar mass
+    return data['Subhalo']['SubhaloMass'][objects>80] * get_um(), np.sum(np.delete(data['Subhalo']['SubhaloMassType'][objects>80], 1, axis=1) * get_um(), axis=1), data['Subhalo']['SubhaloMassType'][objects>80][:,4] * get_um()
+def get_lbox_tng():
     return data['Header'].attrs['BoxSize'] * get_ul()
