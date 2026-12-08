@@ -46,12 +46,24 @@ def plummer_density(r, b, amp_M):
     return amp_M/(4*np.pi*b**3)/((1+r**2/b**2)**(5/2))
     
 
-def power_law_density(r, alpha, b, amp_M):
-    return amp_M/b**3 * (b/r)**alpha
+# 11. b only appears as multiplicative factor => change
+#def power_law_density(r, alpha, b, amp_M):
+    #return amp_M/b**3 * (b/r)**alpha
+# alpha, b, amp_M => alpha, amp_rho => new category 9
+
+def power_law_density(r, alpha, amp_rho):
+    # 1.0 in units of distance
+    return amp_rho * (1.0/r)**alpha
 
 
-def power_law_exp_density(r, alpha, b, c, amp_rho):
-    return amp_rho * (b/r)**alpha * np.exp(-(r/c)**2)
+# 12. b only appears as a multiplicative factor
+#def power_law_exp_density(r, alpha, b, c, amp_rho):
+    #return amp_rho * (b/r)**alpha * np.exp(-(r/c)**2)
+
+# alpha, b, c, amp_rho => alpha, c, amp_rho => changes category 8
+
+def power_law_exp_density(r, alpha, c, amp_rho):
+    return amp_rho * (1.0/r)**alpha * np.exp(-(r/c)**2)
 
 
 def pseudo_isothermal_density(r, b, amp_M):
@@ -84,19 +96,19 @@ for f in functions:
 
 names= tuple(names)
 
-alpha_min, alpha_max = 1e-4, 1e4
-beta_min, beta_max = 1e-4, 1e4
-b_min, b_max = 1e1, 3e5 # in pc
-c_min, c_max = 1e1, 3e5 # in pc
+alpha_min, alpha_max = 1e-2, 1e2
+beta_min, beta_max = 1e-2, 1e2
+b_min, b_max = 1e-2, 3e2 # in kpc
+c_min, c_max = 1e-2, 3e2 # in kpc
 amp_M_min, amp_M_max = 0., np.inf
 amp_rho_min, amp_rho_max = 0., np.inf
 
 alpha_guess = 2.6
 beta_guess = 15.4
-b_guess = 2e3
-c_guess = (80.*kpc).to_value(pc)
+b_guess = 2.0 # in kpc
+c_guess = 80.0 # in kpc
 amp_M_guess = 1.5e11
-amp_rho_guess = 1e-1
+amp_rho_guess = 1e-1 # in Msun/pc3
 
 bounds1 = (
     [b_min, amp_M_min], [b_max, amp_M_max]
@@ -132,8 +144,13 @@ bounds7 = (
 )
 
 bounds8 = (
-    [alpha_min, b_min, c_min, amp_rho_min],
-    [alpha_max, b_max, c_max, amp_rho_max]
+    [alpha_min, c_min, amp_rho_min],
+    [alpha_max, c_max, amp_rho_max]
+)
+
+bounds9 = (
+    [alpha_min, amp_rho_min],
+    [alpha_max, amp_rho_max]
 )
 
 guess1 = (b_guess, amp_M_guess)
@@ -147,7 +164,9 @@ guess5 = (alpha_guess, b_guess, amp_rho_guess)
 guess6 = (b_guess, c_guess, amp_rho_guess)
 
 guess7 = (alpha_guess, b_guess, c_guess, amp_M_guess)
-guess8 = (alpha_guess, b_guess, c_guess, amp_rho_guess)
+guess8 = (alpha_guess, c_guess, amp_rho_guess)
+
+guess9 = (alpha_guess, amp_rho_guess)
 
 pnames1 = ('b', 'M')
 pnames2 = ('b', 'rho')
@@ -156,15 +175,17 @@ pnames4 = ('alpha', 'b', 'M')
 pnames5 = ('alpha', 'b', 'rho')
 pnames6 = ('b', 'c', 'rho')
 pnames7 = ('alpha', 'b', 'c', 'M')
-pnames8 = ('alpha', 'b', 'c', 'rho')
+pnames8 = ('alpha', 'c', 'rho')
+pnames9 = ('alpha', 'rho')
 
 categories = {
     '1': ((2, 6, 8, 9, 10, 13), bounds1, guess1, pnames1),
     '2': ((0, 7), bounds2, guess2, pnames2),
     '3': ((1,), bounds3, guess3, pnames3),
-    '4': ((3, 11), bounds4, guess4, pnames4),
+    '4': ((3,), bounds4, guess4, pnames4),
     '5': ((4,), bounds5, guess5, pnames5),
     '6': ((5,), bounds6, guess6, pnames6),
     '7': ((14, 15), bounds7, guess7, pnames7),
-    '8': ((12,), bounds8, guess8, pnames8)
+    '8': ((12,), bounds8, guess8, pnames8),
+    '9': ((11,), bounds9, guess9, pnames9),
 }

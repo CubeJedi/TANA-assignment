@@ -1,7 +1,7 @@
 import numpy as np
 from numpy.linalg import norm
 import astropy
-from astropy.units import Msun, pc, kpc, Mpc, km, s
+from astropy.units import Msun, pc, kpc, Mpc, km, s, rad
 from astropy.constants import G
 import transform
 from transform import spherical_units as SU
@@ -96,7 +96,15 @@ def mean_tan(coordinates, vtan, nbins=50):
         ileft = iright + 1
     vtan_median = vtan_median * vtan.unit
     vtan_mean = vtan_mean * vtan.unit
-    return centers, vtan_mean, vtan_median  
+    return centers, vtan_mean, vtan_median
+
+
+def circv(ax_pot, R, phi=0.*rad):
+    vc = np.zeros(R.shape) * km/s
+    for i, r in enumerate(R):
+        vci = potential.vcirc(ax_pot, r, phi=phi)
+        vc[i] += vci
+    return vc
 
 
 def plot_rot_curve_sph(galpy_pot, coordinates, tlim=False, tan=False, phi=False, nbins=50):

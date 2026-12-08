@@ -132,11 +132,11 @@ def plot_sph_pot(fit_params=False):
         label='analytical'
     )
 
-    if np.any(fit_params):
-        pot_galpy = pspc(amp = fit_params[3]*Msun/pc**3,
+    if fit_params:
+        pot_galpy = pspc(amp = fit_params[3],
                          alpha=fit_params[0],
-                         r1=fit_params[1]*pc,
-                         rc=fit_params[2]*pc
+                         r1=fit_params[1],
+                         rc=fit_params[2]
                         )
         phi_galpy = pot_galpy(R, z=0)
         phi_galpy += (-np.max(phi_galpy)) + np.max(phi)
