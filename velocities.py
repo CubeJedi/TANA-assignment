@@ -99,18 +99,29 @@ def mean_tan(coordinates, vtan, nbins=50):
     return centers, vtan_mean, vtan_median
 
 
-def circv(ax_pot, R, phi=0.*rad):
+def circv(ax_pot, R):
     vc = np.zeros(R.shape) * km/s
     for i, r in enumerate(R):
-        vci = potential.vcirc(ax_pot, r, phi=phi)
+        vci = potential.vcirc(ax_pot, r)
         vc[i] += vci
     return vc
 
 
-def plot_rot_curve_sph(galpy_pot, coordinates, tlim=False, tan=False, phi=False, nbins=50):
-    R = np.linspace(0., 2e2, int(1e5)) * kpc
-    v_circ = galpy_pot.vcirc(R)
+def plot_rot_curve(galpy_pot_sph,
+                   coordinates,
+                   galpy_pot_ax=False,
+                   tlim=False,
+                   tan=False, phi=False,
+                   nbins=50,
+                   Rres = 1e5,
+                   savename=False
+                  ):
+    R = np.linspace(0., 2e2, int(Rres)) * kpc
+    v_circ_sph = galpy_pot_sph.vcirc(R)
     vc_mass = np.sqrt(G*basic.calc_mass(R)/R).to(km/s)
+
+    if galpy_pot_ax:
+        v_circ_ax = circv(galpy_pot_ax, R).to(km/s)
 
     # data velocities  
     if tan:
@@ -128,7 +139,7 @@ def plot_rot_curve_sph(galpy_pot, coordinates, tlim=False, tan=False, phi=False,
 
     plt.plot(
         R,
-        v_circ,
+        v_circ_sph,
         color='tab:blue',
         label=r'galpy circular velocity'
     )
@@ -139,6 +150,14 @@ def plot_rot_curve_sph(galpy_pot, coordinates, tlim=False, tan=False, phi=False,
         color='tab:orange',
         label=r'enclosed mass velocity'
     )
+
+    if galpy_pot_ax:
+        plt.plot(
+            R,
+            v_circ_ax,
+            color='tab:red',
+            label=r'galpy axial velocity'
+        )
 
     if np.any(vS.value):
         r = norm(basic.com(coordinates), axis=1)
@@ -185,4 +204,7 @@ def plot_rot_curve_sph(galpy_pot, coordinates, tlim=False, tan=False, phi=False,
     plt.title(f'Rotation curves of the system', fontsize=labelsize)
 
     plt.legend(fontsize=ticksize, loc='upper left', bbox_to_anchor=(1.04, 0.96))
+
+    if savename:
+        plt.savefig(f'images/rotcurves/{savename}.pdf', bbox_inches='tight')
     plt.show()

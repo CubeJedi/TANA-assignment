@@ -12,7 +12,7 @@ import matplotlib
 import matplotlib.pyplot as plt
 
 
-def plot_orbits(coordinates, galpy_pot, particle_list=False, Nmax=9):
+def plot_orbits(coordinates, galpy_pot, particle_list=False, Nmax=9, tres=1e5, save=False):
     R, phi, z = tc(coordinates)
     (_, vR, _), (_, vphi, _), (_, vz, _) = cv(coordinates)
     pot_coords = galpy_pot(R, z).to(km**2/s**2)
@@ -36,7 +36,7 @@ def plot_orbits(coordinates, galpy_pot, particle_list=False, Nmax=9):
             ])
             print(f'Orbit of particle with index {q}')
             TP = np.abs(o.Tp(pot=galpy_pot))
-            time = np.linspace(0., 5*TP.value, int(1e5)) * TP.unit
+            time = np.linspace(0., 5*TP.value, int(tres)) * TP.unit
             o.integrate(time, galpy_pot)
             o.plot(d1='x', d2='y')
             
@@ -49,10 +49,13 @@ def plot_orbits(coordinates, galpy_pot, particle_list=False, Nmax=9):
             ax = fig.add_subplot(111, projection='3d')
             # Plot the surface
             ax.plot(X, Y, Z)
-            ax.set_xlabel(r'$x$ (kpc)')
-            ax.set_ylabel(r'$y$ (kpc)')
-            ax.set_zlabel(r'$z$ (kpc)')
+            ax.set_xlabel(r'$x$ (ckpc)')
+            ax.set_ylabel(r'$y$ (ckpc)')
+            ax.set_zlabel(r'$z$ (ckpc)')
             ax.view_init(azim=azi, elev=30)
+            plt.title(f'Orbit of particle with index {q}')
+            if save:
+                plt.savefig(f'images/orbits/{q}.pdf', bbox_inches='tight')
             plt.show()
     else:
         N_bound = []
@@ -71,7 +74,7 @@ def plot_orbits(coordinates, galpy_pot, particle_list=False, Nmax=9):
             ])
             print(f'Orbit of particle with index {q}')
             TP = np.abs(o.Tp(pot=galpy_pot))
-            time = np.linspace(0., 5*TP.value, int(1e5)) * TP.unit
+            time = np.linspace(0., 5*TP.value, int(tres)) * TP.unit
             o.integrate(time, galpy_pot)
             o.plot(d1='x', d2='y')
             
@@ -85,9 +88,9 @@ def plot_orbits(coordinates, galpy_pot, particle_list=False, Nmax=9):
                 ax = fig.add_subplot(111, projection='3d')
                 # Plot the surface
                 ax.plot(X, Y, Z)
-                ax.set_xlabel(r'$x$ (kpc)')
-                ax.set_ylabel(r'$y$ (kpc)')
-                ax.set_zlabel(r'$z$ (kpc)')
+                ax.set_xlabel(r'$x$ (ckpc)')
+                ax.set_ylabel(r'$y$ (ckpc)')
+                ax.set_zlabel(r'$z$ (ckpc)')
                 ax.view_init(azim=azi, elev=30)
                 plt.show()
             done.append(dice)

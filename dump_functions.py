@@ -80,3 +80,62 @@ def plot_rot_curve_sph(galpy_pot, coordinates,
 
     plt.legend(fontsize=ticksize)
     plt.show()
+
+
+def calc_density_cylinder(ax_coordinates, nRbins=50, nzbins=50, scale='linear', min_particles=50, m_particle=basic.get_mass(),
+                         zstart=False, zend=False, Rstart=False, Rend=False):
+    # nbins in each direction
+    R = ax_coordinates[0]
+    # negative z-values do exist
+    # but for fitting to an axis-symmetric
+    # system, it does not matter
+    # if they are positive or negative
+    z = np.abs(ax_coordinates[2])
+    if Rstart != False:
+        R_bin_start = Rstart
+    else:
+        R_bin_start = np.min(R)
+    if Rend != False:
+        R_bin_end = np.nextafter(Rend, np.inf)
+    else:
+        R_bin_end = np.nextafter(np.max(R), np.inf)
+    if zstart != False:
+        z_bin_start = zstart
+    else:
+        z_bin_start = np.min(z)
+    if zend != False:
+        z_bin_end = np.nextafter(zend, np.inf)
+    else:
+        z_bin_end = np.nextafter(np.max(z), np.inf)
+    if scale == 'linear':
+        R_edges = np.linspace(R_bin_start, R_bin_end, nRbins+1)
+        R_centers = (R_edges[:-1] + R_edges[1:])/2
+        z_edges = np.linspace(z_bin_start, z_bin_end, nzbins+1)
+        z_centers = (z_edges[:-1] + z_edges[1:])/2
+    elif scale == 'log':
+        R_edges = np.geomspace(R_bin_start, R_bin_end, nRbins+1)
+        R_centers = np.sqrt(R_edges[:-1] * R_edges[1:])
+        z_edges = np.geomspace(z_bin_start, z_bin_end, nzbins+1)
+        z_centers = np.sqrt(z_edges[:-1] * z_edges[1:])/2
+    else:
+        raise ValueError('Scale can only be log or linear')
+    counts, _, _ = np.histogram2d(R, z, bins=(R_edges, z_edges))
+    #counts, R_edges, z_edges = np.histogram2d(R, z, bins=(R_edges, z_edges))
+    RR, zz = np.meshgrid(R_edges, z_edges)
+    is_valid = (counts >= min_particles)
+    V_shells = np.pi * np.einsum('i,j->ij',(z_edges[1:] - z_edges[:-1]), (R_edges[1:]**2 - R_edges[:-1]**2))
+    # calculate density
+    dens = counts * m_particle / V_shells
+    dens = dens[is_valid]
+    centers_ij = np.zeros((nbins, nbins, 2))
+    for i, rho_c in enumerate(R_centers):
+        for j, z_c in enumerate(z_centers):
+            centers_ij[i, j, :] += np.array([i, j])
+    centers_ij = centers_ij[is_valid]
+    # estimate expectation value for Poissonian distribution
+    # estimated expectation value is sampled density (or thus sampled counts)
+    var_est = counts[is_valid]
+    dens_err = m_particle * np.sqrt(var_est) / V_shells[is_valid]
+    R_centers_valid = R_centers[centers_ij[:,0].astype(int)]
+    z_centers_valid = z_centers[centers_ij[:,1].astype(int)]
+    return dens, dens_err, (centers_ij, R_centers_valid, z_centers_valid)

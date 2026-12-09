@@ -170,8 +170,8 @@ def plot_sph_fits(xdata, ydata, sigma, Fit_results, save=False, show_info=False)
         labelsize=18
         ticksize=14
             
-        plt.xlabel(r'Radius $r$ (kpc)', fontsize=labelsize)
-        plt.ylabel(r'Density $\rho$ $\left(M_\odot/\text{pc}^3\right)$', fontsize=labelsize)
+        plt.xlabel(r'Radius $r$ (ckpc)', fontsize=labelsize)
+        plt.ylabel(r'Density $\rho$ $\left(M_\odot/\text{cpc}^3\right)$', fontsize=labelsize)
             
         plt.xticks(fontsize=ticksize)
         plt.yticks(fontsize=ticksize)
@@ -183,5 +183,5 @@ def plot_sph_fits(xdata, ydata, sigma, Fit_results, save=False, show_info=False)
             fancybox=True, ncol=2
             )
         if save:
-            plt.savefig(f'images/spherical/fits/cat{keyc}.pdf')
+            plt.savefig(f'images/fitting/spherical/cat{keyc}.pdf', bbox_inches='tight')
         plt.show()

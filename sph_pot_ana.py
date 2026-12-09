@@ -105,7 +105,7 @@ def calc_sph_pot_ana(r, positions=pos, particle_mass=mp):
     return phi
 
 
-def plot_sph_pot(fit_params=False):
+def plot_sph_pot(fit_params=False, savename=False):
     part_pot_radial = np.load('potentials_km.npy') * km**2/s**2
     r = norm(pos, axis=1).to(kpc)
     R = np.linspace(0., 2e4, int(2e6)) * kpc
@@ -165,4 +165,6 @@ def plot_sph_pot(fit_params=False):
     plt.title(f'Spherical potential of the system', fontsize=labelsize)
 
     plt.legend()
+    if savename:
+        plt.savefig(f'images/potential/{savename}.pdf', bbox_inches='tight')
     plt.show()

@@ -84,12 +84,14 @@ class PLESpheroidalPotential(potential.EllipsoidalPotential.EllipsoidalPotential
             amp_units='density',
         )
         c = conversion.parse_length(c, ro=self._ro)
-        self.c = c
-        self.c2 = self.c**2
+        self._c = c
+        self._c2 = self._c**2
+        self._scale = self._c
         #amp = conversion.parse_dens(amp, ro=self._ro, vo=self._vo)
         #self.amp = amp
-        self.eps = eps
-        self.alpha = alpha
+        self._eps = eps
+        self._eps2 = self._eps**2
+        self._alpha = alpha
         if normalize or (
             isinstance(normalize, (int, float)) and not isinstance(normalize, bool)
         ):  # pragma: no cover
@@ -106,23 +108,24 @@ class PLESpheroidalPotential(potential.EllipsoidalPotential.EllipsoidalPotential
     
     def _psi(self, m):
         """\\psi(m) = -\\int_m^\\infty d m^2 \rho(m^2)"""
-        factor = -self.c**(2-self.alpha)
-        regular_Gamma = special.gamma((2-self.alpha)/2)
-        t0 = m**2/self.c2
-        reg_in_u_Gamma = special.gammaincc((2-self.alpha)/2, t0)
+        # minus sign in factor yes or no?
+        factor = -self._c**(2-self._alpha)
+        regular_Gamma = special.gamma((2-self._alpha)/2)
+        t0 = m**2/self._c2
+        reg_in_u_Gamma = special.gammaincc((2-self._alpha)/2, t0)
         return factor * regular_Gamma*reg_in_u_Gamma
 
     
     def _mdens(self, m):
         """density as a function of m"""
-        power_part = m**(-self.alpha)
-        exp_part = np.exp(-m**2/self.c2)
+        power_part = m**(-self._alpha)
+        exp_part = np.exp(-m**2/self._c2)
         return power_part*exp_part
 
 
     def _mdens_deriv(self, m):
         """Derivative of the density as a function of m"""
-        return -self._mdens(m) * (self.alpha/m + 2*m/self.c2)
+        return -np.exp(-m**2/self._c2) * (self._alpha*m**(-self._alpha-1) + 2*m**(1-self._alpha)/self._c2)
 
 
     def _mass(self, R=0.0, z=0.0, t=0.0):
@@ -131,19 +134,19 @@ class PLESpheroidalPotential(potential.EllipsoidalPotential.EllipsoidalPotential
         """
         R_ = conversion.parse_length(R, ro=self._ro)
         z_ = conversion.parse_length(z, ro=self._ro)
-        factor = 2*np.pi/self.eps * self.c**(3-self.alpha)
-        m2_ = R_**2 + self.eps**2 * z_**2
-        t0 = m2_/self.c2
+        factor = 2*np.pi/self._eps * self._c**(3-self._alpha)
+        m2_ = R_**2 + self._eps2 * z_**2
+        t0 = m2_/self._c2
         t1 = m2_/R_**2
-        t2 = R_**2/self.c2
-        G = special.gamma((3-self.alpha)/2)
+        t2 = R_**2/self._c2
+        G = special.gamma((3-self._alpha)/2)
         if np.array(m2_).shape == ():
-            P = special.gammainc((3-self.alpha)/2, t2)
-            Q = special.gammaincc((3-self.alpha)/2, t0)
+            P = special.gammainc((3-self._alpha)/2, t2)
+            Q = special.gammaincc((3-self._alpha)/2, t0)
             term1 = G*(1-P-Q)
-            I = integral_numerical(t1, a=self.alpha/2, b=t2)
+            I = integral_numerical(t1, a=self._alpha/2, b=t2)
             print(I, type(I))
-            f = t2**((3-self.alpha)/2)
+            f = t2**((3-self._alpha)/2)
             print(f, type(f))
             term2 = f*I
             return factor * (term1 - term2)
@@ -151,11 +154,11 @@ class PLESpheroidalPotential(potential.EllipsoidalPotential.EllipsoidalPotential
         Q = np.zeros(m2_.shape)
         I = np.zeros(m2_.shape)
         for i, m2 in enumerate(m2_):
-            P[i] += special.gammainc((3-self.alpha)/2, t2[i])
-            Q[i] += special.gammaincc((3-self.alpha)/2, t0[i])
-            I[i] += integral_numerical(t1[i], a=self.alpha/2, b=t2[i])
+            P[i] += special.gammainc((3-self._alpha)/2, t2[i])
+            Q[i] += special.gammaincc((3-self._alpha)/2, t0[i])
+            I[i] += integral_numerical(t1[i], a=self._alpha/2, b=t2[i])
         term1 = G*(1-P-Q)
-        f = t2**((3-self.alpha)/2)
+        f = t2**((3-self._alpha)/2)
         term2 = f*I
         encl_mass = factor * (term1 - term2)
         condition = (R_ == 0.0) | (z_ == 0.0)

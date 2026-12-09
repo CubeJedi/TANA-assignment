@@ -23,7 +23,7 @@ def power_law_exp_ax(X, eps=1., alpha=1., c=80000, amp_rho=0.1, quantities=False
         return dens
     # 1.0 in kpc
     R, z = X
-    rn = np.sqrt(R**2 + eps**2*z**2)
+    rn = np.sqrt(R**2 + eps**2 * z**2)
     dens = amp_rho * (1.0/rn)**alpha * np.exp(- (rn/c)**2)
     return dens
 
@@ -31,14 +31,14 @@ def power_law_exp_ax(X, eps=1., alpha=1., c=80000, amp_rho=0.1, quantities=False
 name = 'power-law-exp'
 
 eps_min, eps_max = 1e-1, 1e1
-alpha_min, alpha_max = 1e-2, 1e2
-c_min, c_max = 1e0, 2e2 # in kpc
-amp_rho_min, amp_rho_max = 0., np.inf
+alpha_min, alpha_max = 1e-2, 2.0
+c_min, c_max = 1e0, 5e2 # in kpc
+amp_rho_min, amp_rho_max = 1e-6, 0.5
 
-eps_guess = 2.5
+eps_guess = 1.1
 alpha_guess = 1.5
 c_guess = 80.0 # in kpc
-amp_rho_guess = 1e-1
+amp_rho_guess = 1e-3
 
 bounds = (
     [eps_min, alpha_min, c_min, amp_rho_min],
@@ -53,27 +53,65 @@ pnames = ('eps', 'alpha', 'c', 'rho')
 def opt_fit(xdata, ydata, sigma, savefile=None):
     chi_list = []
     if type(ydata) == astropy.utils.masked.core.MaskedQuantity:
-        Ydata = ma.get_data_and_mask(ydata[~ydata.mask])[0]
-        Sigma = ma.get_data_and_mask(sigma[~ydata.mask])[0]
-        Xdata = ma.get_data_and_mask(xdata[~ydata.mask])[0]
+        Ydata = (ma.get_data_and_mask(ydata[~ydata.mask])[0]).to_value(Msun/pc**3)
+        Sigma = (ma.get_data_and_mask(sigma[~ydata.mask])[0]).to_value(Msun/pc**3)
+        _Xdata = (ma.get_data_and_mask(xdata[~ydata.mask])[0]).to_value(kpc)
+        Xdata = np.array([_Xdata[0].to_value(kpc), _Xdata[1].to_value(kpc)])
     else:
-        Ydata = ydata.copy()
-        Sigma = sigma.copy()
-        Xdata = xdata.copy()
+        _Ydata = ydata.copy()
+        _Sigma = sigma.copy()
+        _Xdata = xdata.copy()
+        if type(_Xdata[0]) == astropy.units.quantity.Quantity:
+            Xdata = np.array([_Xdata[0].to_value(kpc), _Xdata[1].to_value(kpc)])
+        else:
+            Xdata = _Xdata
+        if type(_Ydata) == astropy.units.quantity.Quantity:
+            Ydata = _Ydata.to_value(Msun/pc**3)
+        else:
+            Ydata = _Ydata
+        if type(_Sigma) == astropy.units.quantity.Quantity:
+            Sigma = _Sigma.to_value(Msun/pc**3)
+        else:
+            Sigma = _Sigma
     lbounds, ubounds = bounds[0], bounds[1]
     function = power_law_exp_ax
+    c_index = int(np.argmin(np.abs(np.array(guess) - c_guess)))
+    interval = np.linspace(lbounds[c_index]+1e-3, ubounds[c_index]-1e-3, 2000, endpoint=False)
+    chi_list = []
+    for i, c in enumerate(interval):
+            iguess = list(guess)
+            iguess[c_index] = c
+            iguess = tuple(iguess)
+            ipopt, _ = fit(
+                function,
+                Xdata,
+                Ydata,
+                sigma=Sigma,
+                p0=iguess,
+                bounds=bounds,
+                method='trf',
+                maxfev=500000
+            )
+            iobs = function(Xdata, *ipopt)
+            ichi2 = np.sum(((Ydata-iobs)/Sigma)**2)
+            chi_list.append(ichi2)
+    #
+    chi_list = np.array(chi_list)
+    chi2 = np.min(chi_list)
+    q = np.argmin(chi_list)
+    fguess = list(guess)
+    fguess[c_index] = interval[q]
+    fguess = tuple(fguess)
     fpopt, fcov = fit(
             function,
-            Xdata.to_value(kpc),
-            Ydata.to_value(Msun/pc**3),
-            sigma=Sigma.to_value(Msun/pc**3),
-            p0=guess,
+            Xdata,
+            Ydata,
+            sigma=Sigma,
+            p0=fguess,
             bounds=bounds,
             method='trf',
             maxfev=500000
         )
-    obs = function(Xdata.to_value(kpc), *fpopt)
-    chi2 = np.sum(((Ydata.to_value(Msun/pc**3) - obs)/Sigma.to_value(Msun/pc**3))**2)
     fit_results = (fpopt, fcov, chi2)
     if savefile:
         with open(savefile, 'wb') as svfl:
@@ -81,7 +119,8 @@ def opt_fit(xdata, ydata, sigma, savefile=None):
     return fit_results
 
 
-def calc_density_cylinder(ax_coordinates, nbins=50, scale='linear', min_particles=50, m_particle=basic.get_mass()):
+def calc_density_cylinder(ax_coordinates, nRbins=50, nzbins=50, scale='linear', min_particles=50, m_particle=basic.get_mass(),
+                         zstart=False, zend=False, Rstart=False, Rend=False):
     # nbins in each direction
     R = ax_coordinates[0]
     # negative z-values do exist
@@ -89,32 +128,50 @@ def calc_density_cylinder(ax_coordinates, nbins=50, scale='linear', min_particle
     # system, it does not matter
     # if they are positive or negative
     z = np.abs(ax_coordinates[2])
-    R_bin_start = np.min(R)
-    R_bin_end = np.nextafter(np.max(R), np.inf)
-    z_bin_start = np.min(z)
-    z_bin_end = np.nextafter(np.max(z), np.inf)
+    if Rstart != False:
+        R_bin_start = Rstart
+    else:
+        R_bin_start = np.min(R)
+    if Rend != False:
+        R_bin_end = np.nextafter(Rend, np.inf)
+    else:
+        R_bin_end = np.nextafter(np.max(R), np.inf)
+    if zstart != False:
+        z_bin_start = zstart
+    else:
+        z_bin_start = np.min(z)
+    if zend != False:
+        z_bin_end = np.nextafter(zend, np.inf)
+    else:
+        z_bin_end = np.nextafter(np.max(z), np.inf)
     if scale == 'linear':
-        R_edges = np.linspace(R_bin_start, R_bin_end, nbins+1)
+        R_edges = np.linspace(R_bin_start, R_bin_end, nRbins+1)
         R_centers = (R_edges[:-1] + R_edges[1:])/2
-        z_edges = np.linspace(z_bin_start, z_bin_end, nbins+1)
+        z_edges = np.linspace(z_bin_start, z_bin_end, nzbins+1)
         z_centers = (z_edges[:-1] + z_edges[1:])/2
     elif scale == 'log':
-        R_edges = np.geomspace(R_bin_start, R_bin_end, nbins+1)
+        R_edges = np.geomspace(R_bin_start, R_bin_end, nRbins+1)
         R_centers = np.sqrt(R_edges[:-1] * R_edges[1:])
-        z_edges = np.geomspace(z_bin_start, z_bin_end, nbins+1)
+        z_edges = np.geomspace(z_bin_start, z_bin_end, nzbins+1)
         z_centers = np.sqrt(z_edges[:-1] * z_edges[1:])/2
     else:
         raise ValueError('Scale can only be log or linear')
-    counts, _, _ = np.histogram2d(R, z, bins=(R_edges, z_edges))
+    #counts, _, _ = np.histogram2d(R, z, bins=(R_edges, z_edges))
+    counts, R_edges, z_edges = np.histogram2d(R, z, bins=(R_edges, z_edges))
+    RR, zz = np.meshgrid(R_edges, z_edges)
     is_valid = (counts >= min_particles)
-    V_shells = np.pi * np.einsum('i,j->ij',(z_edges[1:] - z_edges[:-1]), (R_edges[1:]**2 - R_edges[:-1]**2))
+    #V_shells = np.pi * np.einsum('i,j->ij',(z_edges[1:] - z_edges[:-1]), (R_edges[1:]**2 - R_edges[:-1]**2))
+    Vout = 4/3*np.pi * zz[1:,1:] * RR[1:,1:]**2
+    Vin = 4/3*np.pi * zz[:-1,:-1] * RR[:-1,:-1]**2
+    V_shells = (Vout-Vin).T
     # calculate density
     dens = counts * m_particle / V_shells
     dens = dens[is_valid]
-    centers_ij = np.zeros((nbins, nbins, 2))
+    centers_ij = np.zeros((nRbins, nzbins, 2))
     for i, rho_c in enumerate(R_centers):
         for j, z_c in enumerate(z_centers):
             centers_ij[i, j, :] += np.array([i, j])
+    print(f'centers ij => {centers_ij.shape}')
     centers_ij = centers_ij[is_valid]
     # estimate expectation value for Poissonian distribution
     # estimated expectation value is sampled density (or thus sampled counts)
@@ -125,25 +182,32 @@ def calc_density_cylinder(ax_coordinates, nbins=50, scale='linear', min_particle
     return dens, dens_err, (centers_ij, R_centers_valid, z_centers_valid)
 
 
-def combine_data(ax_coordinates, rswitch, nbins=50, min_particles=50, m_particle=basic.get_mass()):
+def combine_data(ax_coordinates, rswitch, nRbins=50, nzbins=50, min_particles=50, m_particle=basic.get_mass(),
+                zstart=False, zend=False, Rstart=False, Rend=False):
     # rswitch is the radius at which it
     # switches from log to lin
     # nbins in each region
     # min_particles is min number of particles in each bin
     lin_rho, lin_rho_err, (_, lin_R_centers, lin_z_centers) = calc_density_cylinder(
         ax_coordinates,
-        nbins=nbins,
+        nRbins=nRbins,
+        nzbins=nzbins,
         scale='linear',
         min_particles=min_particles,
-        m_particle=m_particle
+        m_particle=m_particle,
+        Rend=Rend,
+        zend=zend
     )
 
     log_rho, log_rho_err, (_, log_R_centers, log_z_centers) = calc_density_cylinder(
         ax_coordinates,
-        nbins=nbins,
+        nRbins=nRbins,
+        nzbins=nzbins,
         scale='log',
         min_particles=min_particles,
-        m_particle=m_particle
+        m_particle=m_particle,
+        Rstart=Rstart,
+        zstart=zstart
     )
     #
     log_r = np.sqrt(log_R_centers**2 + log_z_centers**2)
