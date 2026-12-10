@@ -1,6 +1,6 @@
 import numpy as np
 import h5py
-from astropy.units import s, cm, Mpc, km, g, Msun
+from astropy.units import s, cm, Mpc, km, g, Msun, yr
 
 data = h5py.File('SIMBAcat.hdf5', 'r')
 
@@ -28,3 +28,9 @@ def get_mass_simba():
     return data['Subhalo']['SubhaloMass'][objects>80] * get_um(), np.sum(np.delete(data['Subhalo']['SubhaloMassType'][objects>80], 1, axis=1), axis=1) * get_um(), data['Subhalo']['SubhaloMassType'][objects>80][:,4] * get_um(), data['Subhalo']['SubhaloMassType'][stars>80][:,4] * get_um()
 def get_lbox_simba():
     return data['Header'].attrs['BoxSize'] * get_ul()
+def get_metallicity_simba():
+    metal = data["Subhalo"]["SubhaloStarMetallicity"][:]
+    return metal[objects>80]
+def get_SFR_simba():
+    SFR = data["Subhalo"]["SubhaloSFR"]
+    return SFR[objects>80] * Msun / yr

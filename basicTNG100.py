@@ -1,6 +1,6 @@
 import numpy as np
 import h5py
-from astropy.units import s, cm, Mpc, km, g, Msun
+from astropy.units import s, cm, Mpc, km, g, Msun, yr
 
 data = h5py.File('TNG100cat.hdf5', 'r')
 
@@ -30,7 +30,13 @@ def get_vel_tng():
 def get_mass_tng():
     masses = data['Subhalo']['SubhaloMassType'][subhalo_flag]
     submasses = data['Subhalo']['SubhaloMass'][subhalo_flag]
-    #first is total mass, second is baryon mass, third is stellar mass
-    return submasses[objects>80] * get_um(), np.sum(np.delete(masses[objects>80], 1, axis=1), axis=1) * get_um(), masses[objects>80][:,4] * get_um(), masses[stars>80][:,4] * get_um()
+    #first is total mass, second is baryon mass, third is stellar mass with at least 80 objects, fourth is stellar mass with at least 80 stellar objects
+    return (submasses[objects>80] * get_um(), np.sum(np.delete(masses[objects>80], 1, axis=1), axis=1) * get_um(), masses[objects>80][:,4] * get_um(), masses[stars>80][:,4] * get_um(), masses[objects>80][:,5] * get_um())
 def get_lbox_tng():
     return data['Header'].attrs['BoxSize'] * get_ul()
+def get_metallicity_tng():
+    metal = data["Subhalo"]["SubhaloStarMetallicity"][subhalo_flag]
+    return metal[objects>80]
+def get_SFR_tng():
+    SFR = data["Subhalo"]["SubhaloSFR"][subhalo_flag]
+    return SFR[objects>80] * Msun / yr
