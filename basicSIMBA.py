@@ -25,12 +25,12 @@ def get_vel_simba():
 
 def get_mass_simba():
     #first is total mass, second is baryon mass, third is stellar mass
-    return data['Subhalo']['SubhaloMass'][objects>80] * get_um(), np.sum(np.delete(data['Subhalo']['SubhaloMassType'][objects>80], 1, axis=1), axis=1) * get_um(), data['Subhalo']['SubhaloMassType'][objects>80][:,4] * get_um(), data['Subhalo']['SubhaloMassType'][stars>80][:,4] * get_um()
+    return data['Subhalo']['SubhaloMass'][objects>80] * get_um(), np.sum(np.delete(data['Subhalo']['SubhaloMassType'][objects>80], 1, axis=1), axis=1) * get_um(), data['Subhalo']['SubhaloMassType'][objects>80][:,4] * get_um(), data['Subhalo']['SubhaloMassType'][stars>30][:,4] * get_um()
 def get_lbox_simba():
     return data['Header'].attrs['BoxSize'] * get_ul()
 def get_metallicity_simba():
     metal = data["Subhalo"]["SubhaloStarMetallicity"][:]
-    return metal[objects>80]
+    return metal[stars>30]
 def get_SFR_simba():
     SFR = data["Subhalo"]["SubhaloSFR"]
-    return SFR[objects>80] * Msun / yr
+    return SFR[stars>30] * Msun / yr

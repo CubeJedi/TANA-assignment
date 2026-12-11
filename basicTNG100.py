@@ -36,7 +36,7 @@ def get_lbox_tng():
     return data['Header'].attrs['BoxSize'] * get_ul()
 def get_metallicity_tng():
     metal = data["Subhalo"]["SubhaloStarMetallicity"][subhalo_flag]
-    return metal[objects>80]
+    return metal[stars>80]
 def get_SFR_tng():
     SFR = data["Subhalo"]["SubhaloSFR"][subhalo_flag]
-    return SFR[objects>80] * Msun / yr
+    return SFR[stars>80] * Msun / yr
