@@ -179,9 +179,14 @@ def plot_sph_fits(xdata, ydata, sigma, Fit_results, save=False, show_info=False)
         plt.loglog()
         plt.grid()
         plt.legend(
+            ncol=2
+            )
+        '''
+        plt.legend(
             loc='upper left', bbox_to_anchor=(1.04, 0.98),
             fancybox=True, ncol=2
             )
+        '''
         if save:
             plt.savefig(f'images/fitting/spherical/cat{keyc}.pdf', bbox_inches='tight')
         plt.show()

@@ -203,8 +203,8 @@ def plot_rot_curve(galpy_pot_sph,
 
     plt.title(f'Rotation curves of the system', fontsize=labelsize)
 
-    plt.legend(fontsize=ticksize, loc='upper left', bbox_to_anchor=(1.04, 0.96))
-
+    #plt.legend(fontsize=ticksize, loc='upper left', bbox_to_anchor=(1.04, 0.96))
+    plt.legend(fontsize=ticksize)
     if savename:
         plt.savefig(f'images/rotcurves/{savename}.pdf', bbox_inches='tight')
     plt.show()

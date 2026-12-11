@@ -33,7 +33,7 @@ name = 'power-law-exp'
 eps_min, eps_max = 1e-1, 1e1
 alpha_min, alpha_max = 1e-2, 2.0
 c_min, c_max = 1e0, 5e2 # in kpc
-amp_rho_min, amp_rho_max = 1e-6, 0.5
+amp_rho_min, amp_rho_max = 1e-6, 1e1
 
 eps_guess = 1.1
 alpha_guess = 1.5
@@ -160,10 +160,8 @@ def calc_density_cylinder(ax_coordinates, nRbins=50, nzbins=50, scale='linear', 
     counts, R_edges, z_edges = np.histogram2d(R, z, bins=(R_edges, z_edges))
     RR, zz = np.meshgrid(R_edges, z_edges)
     is_valid = (counts >= min_particles)
-    #V_shells = np.pi * np.einsum('i,j->ij',(z_edges[1:] - z_edges[:-1]), (R_edges[1:]**2 - R_edges[:-1]**2))
-    Vout = 4/3*np.pi * zz[1:,1:] * RR[1:,1:]**2
-    Vin = 4/3*np.pi * zz[:-1,:-1] * RR[:-1,:-1]**2
-    V_shells = (Vout-Vin).T
+    V_shells = np.pi * np.einsum('i,j->ij',(z_edges[1:] - z_edges[:-1]), (R_edges[1:]**2 - R_edges[:-1]**2))
+    V_shells = V_shells.T
     # calculate density
     dens = counts * m_particle / V_shells
     dens = dens[is_valid]
@@ -171,7 +169,6 @@ def calc_density_cylinder(ax_coordinates, nRbins=50, nzbins=50, scale='linear', 
     for i, rho_c in enumerate(R_centers):
         for j, z_c in enumerate(z_centers):
             centers_ij[i, j, :] += np.array([i, j])
-    print(f'centers ij => {centers_ij.shape}')
     centers_ij = centers_ij[is_valid]
     # estimate expectation value for Poissonian distribution
     # estimated expectation value is sampled density (or thus sampled counts)
